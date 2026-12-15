@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="Invoice Generator"
+    Manufacturer="Invoice Generator"
+    Version="$(var.Version)"
+    UpgradeCode="6B4E9C41-7F2A-4D58-9E13-2A8C1F4D7E92"
+    Scope="perMachine">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon.ico" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Invoice Generator">
+        <Directory Id="BINFOLDER" Name="bin" />
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="Invoice Generator" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="DesktopFolder" />
+
+    <ComponentGroup Id="ProductComponents" Directory="INSTALLFOLDER">
+      <Component Id="MainExecutable" Guid="B8A72950-53D3-4B08-A64C-082D69A32A10">
+        <File Id="InvoiceGeneratorExe" Source="$(var.ExePath)" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="TypstComponents" Directory="BINFOLDER">
+      <Component Id="TypstExecutable" Guid="D4E10F92-19B4-4F6C-8E22-910C48D5B301">
+        <File Id="TypstExe" Source="$(var.TypstPath)" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="ShortcutComponents">
+      <Component Id="StartMenuShortcutComponent" Directory="ApplicationProgramsFolder" Guid="E1C59F3A-8C10-4D7A-B114-56D893420A77">
+        <Shortcut
+          Id="ApplicationStartMenuShortcut"
+          Name="Invoice Generator"
+          Description="Desktop application for generating, tracking, and exporting invoices"
+          Target="[INSTALLFOLDER]InvoiceGenerator.exe"
+          WorkingDirectory="INSTALLFOLDER"
+          Icon="AppIcon.ico" />
+        <RemoveFolder Id="CleanUpShortCut" Directory="ApplicationProgramsFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\InvoiceGenerator\Shortcuts" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+
+      <Component Id="DesktopShortcutComponent" Directory="DesktopFolder" Guid="F2D90A14-3E44-4A1D-9B72-74A219B55C88">
+        <Shortcut
+          Id="DesktopShortcut"
+          Name="Invoice Generator"
+          Description="Desktop application for generating, tracking, and exporting invoices"
+          Target="[INSTALLFOLDER]InvoiceGenerator.exe"
+          WorkingDirectory="INSTALLFOLDER"
+          Icon="AppIcon.ico" />
+        <RegistryValue Root="HKCU" Key="Software\InvoiceGenerator\Shortcuts" Name="desktop" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="ProductFeature" Title="Invoice Generator" Level="1">
+      <ComponentGroupRef Id="ProductComponents" />
+      <ComponentGroupRef Id="TypstComponents" />
+      <ComponentGroupRef Id="ShortcutComponents" />
+    </Feature>
+  </Package>
+</Wix>

@@ -1,28 +1,28 @@
 # Invoice Generator
 
-A desktop application for creating, managing, and exporting professional invoices. Built with **Tauri v2**, **React 19**, **TypeScript**, **Tailwind CSS v4**, **SQLite (Drizzle ORM)**, and **Typst CLI**.
+A native desktop application for creating, managing, and exporting professional invoices. Built with **Rust**, **GPUI (`gpui-kit`)**, **SQLite (`rusqlite`)**, and **Typst CLI**.
 
 ---
 
 ## Features
 
-- 💻 **Local On-Device Storage**: All business profiles, bank accounts, counterparties, invoices, and custom templates are stored locally in an embedded SQLite database (`invoices.db`).
-- 🎨 **Typst Template System & Live Vector Preview**:
-  - 4 built-in presets (*Standard Professional*, *Modern Emerald*, *Executive Indigo*, *Formal Corporate*).
-  - Live vector SVG preview hot-reloading as you edit Typst markup or invoice details.
-  - Custom template management: create, duplicate, edit, save, delete, and set active default templates.
-- 📆 **Automatic Invoice Numbering & Status Tracking**:
-  - Configurable invoice sequence reset per date (`YYYY.MM.DD-01`).
-  - Invoice state transitions (`DRAFT` $\rightarrow$ `PAID` / `CANCELLED`) with payment date tracking.
-- 🔤 **Amount-in-Words Engine**: Spells out numeric totals in formal English (e.g. `1400.00 GEL` $\rightarrow$ `"One thousand four hundred GEL"`).
-- 🏦 **Multi-Bank Account Directory**: Store multiple bank accounts with IBAN, SWIFT/BIC, and Intermediary Bank details.
-- 👥 **Counterparty Directory**: Searchable buyer list with quick inline creation.
-- ☁️ **Google Drive Backup & Sheet Export**:
+- **Native GPU-Accelerated UI**: Built directly in Rust with Zed's **GPUI** framework and `gpui-kit` components (zero Node.js / browser webview overhead), supporting dark & light themes.
+- **Local On-Device Storage**: All business profiles, bank accounts, counterparties, invoices, custom templates, and app preferences are stored locally in SQLite (`invoices.db`) at your OS config directory (compatible with existing `com.invoice.generator` databases).
+- **Per-Invoice Template Selection & Live Typst Preview**:
+  - 4 built-in presets (*Standard Professional*, *Modern Emerald*, *Executive Indigo*, *Formal Corporate*) plus user-created custom templates.
+  - Switch templates per invoice directly inside the **Invoice Builder** with instant live Typst PNG preview and per-invoice persistence (`template_id` / `template_markup`).
+  - Full **Templates & Designs Library** for creating, duplicating, editing, and previewing custom Typst layouts.
+- **Native Save Dialog with Custom Filenames**:
+  - Export from **Invoice Builder** or **Invoices Ledger** using the native Save dialog (`Invoice_<number>.pdf` suggested by default), honoring any custom directory and custom filename you enter (including filenames containing dots).
+- **Automatic Invoice Numbering & Status Tracking**:
+  - Configurable monthly sequence (`INV-YYYYMM-XX`).
+  - Invoice status transitions (`DRAFT` $\leftrightarrow$ `PAID`) with payment date recording.
+- **Amount-in-Words Engine**: Spells out numeric totals in formal English (e.g. `1400.00 GEL` $\rightarrow$ `"One thousand four hundred GEL"`).
+- **Multi-Bank Account, Multi-Profile & Counterparty Directories**: Store multiple seller business profiles (including localized versions in different languages such as `EN`, `KA`, `DE`), bank accounts (IBAN, SWIFT/BIC, Intermediary Bank), and client counterparties with deletion safeguards, and choose the seller profile per invoice.
+- **Google Drive Backup & Sheet Export**:
   - OAuth2 PKCE authentication flow using `https://www.googleapis.com/auth/drive.file`.
-  - 1-click PDF upload to Google Drive folder.
-  - CSV ledger export directly to Google Sheets.
-- 🛡️ **Automated SQL Migrations**: SQL schema migrations bundled from `migrations/` and run automatically on app launch.
-- 🗑️ **In-App Safety Modals**: Custom confirmation dialogs replacing native browser alerts for destructive deletion actions.
+  - PDF upload to your Google Drive folder and CSV ledger summary export to Google Sheets.
+- **Automated SQL Migrations**: Migrations in `migrations/` (`0001_initial_schema.sql`, `0002_templates_and_app_settings.sql`) are embedded in the binary and run automatically on launch.
 
 ---
 
@@ -30,23 +30,21 @@ A desktop application for creating, managing, and exporting professional invoice
 
 | Component | Technology | Purpose |
 | --- | --- | --- |
-| **Desktop Framework** | [Tauri v2](https://tauri.app) | Rust desktop runtime container |
-| **Frontend UI** | React 19 + TypeScript + Vite | User interface & reactive state |
-| **Styling & Components** | Tailwind CSS v4 + Radix UI / shadcn/ui | Component design system |
-| **State Management** | Zustand | Global application state |
-| **Database** | SQLite via `@tauri-apps/plugin-sql` | On-device relational database & native SQL queries |
-| **PDF Renderer** | [Typst CLI](https://typst.app) | Fast markup document compilation (PDF & SVG) |
+| **Desktop Framework** | [GPUI](https://www.gpui.rs) via [`gpui-kit`](https://gpui-kit.com) | GPU-accelerated native Rust UI & windowing |
+| **Language** | Rust (Edition 2024) | Single-binary desktop application |
+| **Database** | SQLite via `rusqlite` (`bundled`) | Local relational database & automated migrations |
+| **PDF & Preview Renderer** | [Typst CLI](https://typst.app) | Fast markup compilation to PDF and live PNG page previews |
+| **Cloud Sync** | `reqwest` + `tiny_http` + `tokio` | Google OAuth2 PKCE & Google Drive v3 API |
 
 ---
 
 ## Prerequisites & Local Setup
 
 ### 1. Prerequisites
-- **Node.js**: v20+ and `npm`
-- **Rust**: `rustc` & `cargo` installed via [rustup.rs](https://rustup.rs)
-- **Typst CLI**: `typst` binary installed (`brew install typst` or `cargo install typst-cli`)
+- **Rust**: `rustc` & `cargo` (toolchain pinned via `rust-toolchain.toml`)
+- **Typst CLI**: `typst` binary installed (`brew install typst`, `cargo install typst-cli`, or placed in `bin/typst`)
 
-### 2. Environment Configuration
+### 2. Environment Configuration (Optional, for Google Drive OAuth)
 Create a `.env` file in the root directory (copy from `.env.example`):
 
 ```bash
@@ -54,55 +52,29 @@ VITE_GOOGLE_CLIENT_ID=your_google_client_id_here
 VITE_GOOGLE_CLIENT_SECRET=your_google_client_secret_here
 ```
 
-### 3. Installation & Local Development
+### 3. Running & Testing Locally
 
 ```bash
-# Clone the repository
-git clone https://github.com/vlevshits/invoice-generator.git
-cd invoice-generator
+# Run unit tests
+cargo test
 
-# Install frontend dependencies
-npm install
+# Run the desktop app
+cargo run
 
-# Verify Rust compilation
-cargo check --manifest-path src-tauri/Cargo.toml
-
-# Run application in Tauri development mode
-npm run tauri:dev
+# Build optimized release binary
+cargo build --release
 ```
 
 ---
 
 ## Database & Migrations
 
-Database tables are defined in [`migrations/0001_initial_schema.sql`](file:///Users/levshitsvv/Projects/Sandbox/invoice-generator/migrations/0001_initial_schema.sql).
+Database tables are defined in:
+- [`migrations/0001_initial_schema.sql`](file:///Users/levshitsvv/Projects/Sandbox/invoice-generator/migrations/0001_initial_schema.sql)
+- [`migrations/0002_templates_and_app_settings.sql`](file:///Users/levshitsvv/Projects/Sandbox/invoice-generator/migrations/0002_templates_and_app_settings.sql)
+- [`migrations/0003_multiple_business_profiles.sql`](file:///Users/levshitsvv/Projects/Sandbox/invoice-generator/migrations/0003_multiple_business_profiles.sql)
 
-Migrations in `migrations/` are bundled at build time using Vite `import.meta.glob` and executed automatically when the database initializes (`src/lib/migrator.ts`).
-
----
-
-## Google OAuth2 PKCE Setup
-
-To enable Google Drive backup and Google Sheets export:
-1. Go to [Google Cloud Console](https://console.cloud.google.com).
-2. Create an **OAuth 2.0 Client ID** with type set to **Desktop App**.
-3. Enable the **Google Drive API** and **Google Sheets API**.
-4. Add your Client ID and Client Secret to `.env` or in **Settings & Bank Accounts** inside the app.
-5. Authorize using local loopback callback (`http://127.0.0.1:9876/callback`).
-
----
-
-## Building & Packaging Executables
-
-To compile release desktop packages (`.dmg` for macOS, `.msi` / `.exe` for Windows, `.deb` / `.AppImage` for Linux):
-
-```bash
-npm run tauri:build
-```
-
-Build outputs are saved to `src-tauri/target/release/bundle/`.
-
-CI/CD automation is configured in `.github/workflows/release.yml` using `tauri-apps/tauri-action@v0` to build and upload release artifacts when version tags (`v*`) are pushed.
+On macOS, the database is stored at `~/Library/Application Support/com.invoice.generator/invoices.db`.
 
 ---
 
