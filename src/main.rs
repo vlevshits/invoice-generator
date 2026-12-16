@@ -69,14 +69,41 @@ fn main() {
         })
         .detach();
 
+        let is_glass = shared.is_glass_enabled();
+
         let bounds = Bounds::centered(None, size(px(1280.), px(850.)), cx);
+        #[cfg(target_os = "macos")]
+        let titlebar = TitlebarOptions {
+            title: Some("Invoice Generator".into()),
+            appears_transparent: true,
+            traffic_light_position: Some(point(px(16.), px(16.))),
+        };
+        #[cfg(not(target_os = "macos"))]
+        let titlebar = TitlebarOptions {
+            title: Some("Invoice Generator".into()),
+            ..Default::default()
+        };
+
+        #[cfg(target_os = "macos")]
+        let window_background = if is_glass {
+            WindowBackgroundAppearance::Blurred
+        } else {
+            WindowBackgroundAppearance::Opaque
+        };
+        #[cfg(target_os = "windows")]
+        let window_background = if is_glass {
+            WindowBackgroundAppearance::MicaBackdrop
+        } else {
+            WindowBackgroundAppearance::Opaque
+        };
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        let window_background = WindowBackgroundAppearance::Opaque;
+
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             window_min_size: Some(size(px(1024.), px(700.))),
-            titlebar: Some(TitlebarOptions {
-                title: Some("Invoice Generator".into()),
-                ..Default::default()
-            }),
+            titlebar: Some(titlebar),
+            window_background,
             ..Default::default()
         };
 

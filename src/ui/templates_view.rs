@@ -3,8 +3,9 @@ use crate::state::AppShared;
 use crate::templates;
 use crate::typst;
 use crate::ui::components::{
-    LanguageCodeDelegate, card, create_language_combobox, parse_hex_color, pill_badge,
-    preview_canvas_bg, section_heading, sync_language_combobox,
+    LanguageCodeDelegate, card, create_language_combobox, glass_border_color, glass_card_shadows,
+    glass_pill_shadows, glass_surface_gradient, is_glass_enabled, parse_hex_color,
+    pill_badge, preview_canvas_bg, section_heading, style_dialog, sync_language_combobox,
 };
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::{
@@ -428,7 +429,7 @@ impl TemplatesView {
             let shared_del = shared.clone();
             let target_id = target.id.clone();
             let target_name = target.name.clone();
-            dialog
+            style_dialog(dialog, cx)
                 .title("Delete Custom Template")
                 .w(px(460.))
                 .child(
@@ -499,7 +500,10 @@ impl Render for TemplatesView {
         let editing_name = self.name_input.read(cx).value().to_string();
         let emerald = gpui::rgb(0x10b981);
 
-        let content_w = (f32::from(window.viewport_size().width) - 256.0).max(600.0);
+        let is_glass = is_glass_enabled(cx);
+        let is_dark = cx.theme().is_dark();
+
+        let content_w = (f32::from(window.viewport_size().width) - 272.0).max(600.0);
         let left_w = (content_w * 0.44).max(340.0);
         let right_w = (content_w - left_w).max(320.0);
         let page_width = (right_w - 88.0).clamp(280.0, 580.0);
@@ -509,15 +513,16 @@ impl Render for TemplatesView {
             .overflow_hidden()
             .child(
                 h_flex()
-                    .h(px(64.))
                     .px_6()
+                    .pt_6()
+                    .pb_4()
                     .gap_4()
                     .border_b_1()
-                    .border_color(cx.theme().border)
-                    .bg(cx.theme().popover)
+                    .border_color(cx.theme().border.opacity(0.6))
                     .items_center()
                     .justify_between()
                     .flex_shrink_0()
+                    .window_control_area(WindowControlArea::Drag)
                     .child(
                         v_flex()
                             .flex_1()
@@ -639,16 +644,27 @@ impl Render for TemplatesView {
                                                 .min_w_0()
                                                 .overflow_hidden()
                                                 .p_3()
-                                                .rounded_lg()
+                                                .rounded_xl()
                                                 .border_1()
                                                 .cursor_pointer()
                                                 .justify_between()
                                                 .gap_2()
-                                                .when(is_sel, |this| {
+                                                .when(is_sel && is_glass, |this| {
+                                                    this.border_color(cx.theme().primary.opacity(0.65))
+                                                        .bg(cx.theme().primary.opacity(0.14))
+                                                        .shadow(glass_pill_shadows(cx.theme().primary))
+                                                })
+                                                .when(is_sel && !is_glass, |this| {
                                                     this.border_color(cx.theme().primary)
                                                         .bg(cx.theme().primary.opacity(0.08))
                                                 })
-                                                .when(!is_sel, |this| {
+                                                .when(!is_sel && is_glass, |this| {
+                                                    this.border_color(glass_border_color(is_dark))
+                                                        .bg(glass_surface_gradient(is_dark))
+                                                        .shadow(glass_card_shadows(is_dark))
+                                                        .hover(|s| s.border_color(cx.theme().primary.opacity(0.5)))
+                                                })
+                                                .when(!is_sel && !is_glass, |this| {
                                                     this.border_color(cx.theme().border)
                                                         .bg(cx.theme().popover)
                                                         .hover(|s| s.border_color(cx.theme().primary.opacity(0.5)))
@@ -854,7 +870,11 @@ impl Render for TemplatesView {
                             .h_full()
                             .p_5()
                             .gap_3()
-                            .bg(cx.theme().background)
+                            .bg(if is_glass {
+                                Hsla::transparent_black()
+                            } else {
+                                cx.theme().background
+                            })
                             .child(
                                 h_flex()
                                     .justify_between()

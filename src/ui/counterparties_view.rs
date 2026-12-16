@@ -1,6 +1,6 @@
 use crate::models::Counterparty;
 use crate::state::AppShared;
-use crate::ui::components::{card, create_language_combobox, field_label, pill_badge};
+use crate::ui::components::{card, create_language_combobox, field_label, pill_badge, style_dialog};
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Sizable as _, StyledExt as _, WindowExt as _,
@@ -147,7 +147,7 @@ impl CounterpartiesView {
             let view_save = view_handle.clone();
             let shared_save = shared.clone();
 
-            dialog
+            style_dialog(dialog, cx)
                 .title(if is_edit {
                     "Edit Counterparty"
                 } else if is_duplicate {
@@ -317,7 +317,7 @@ impl CounterpartiesView {
                 cp_name
             );
 
-            dialog
+            style_dialog(dialog, cx)
                 .title("Delete Counterparty")
                 .w(px(460.))
                 .child(
@@ -407,6 +407,7 @@ impl Render for CounterpartiesView {
                     .overflow_y_scrollbar()
                     .child(
                         h_flex()
+                            .window_control_area(WindowControlArea::Drag)
                             .justify_between()
                             .items_center()
                             .gap_4()

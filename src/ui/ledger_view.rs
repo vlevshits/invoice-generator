@@ -4,7 +4,10 @@ use crate::models::{
 };
 use crate::state::{AppShared, prompt_and_export_pdf, sanitize_filename_part};
 use crate::templates;
-use crate::ui::components::{SelectOption, card, field_label, status_badge};
+use crate::ui::components::{
+    SelectOption, card, field_label, glass_border_color, glass_card_shadows,
+    glass_surface_gradient, is_glass_enabled, status_badge, style_dialog,
+};
 use crate::ui::sidebar::AppEvent;
 use gpui_kit::assets::IconName as LucideIcon;
 use gpui_kit::component::{
@@ -221,7 +224,7 @@ impl InvoicesLedgerView {
             let inv_num = inv_number.clone();
             let total_display = total_str.clone();
 
-            dialog
+            style_dialog(dialog, cx)
                 .title("Record Payment Date")
                 .w(px(440.))
                 .child(
@@ -331,7 +334,7 @@ impl InvoicesLedgerView {
                 inv_number
             );
 
-            dialog
+            style_dialog(dialog, cx)
                 .title("Delete Invoice")
                 .w(px(460.))
                 .child(
@@ -478,6 +481,8 @@ impl InvoicesLedgerView {
 impl Render for InvoicesLedgerView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let is_drive_connected = self.shared.google_access_token().is_some();
+        let is_glass = is_glass_enabled(cx);
+        let is_dark = cx.theme().is_dark();
         let emerald = gpui::rgb(0x10b981);
         let profile_default_markup = self
             .profile
@@ -495,6 +500,7 @@ impl Render for InvoicesLedgerView {
                     .overflow_y_scrollbar()
                     .child(
                         h_flex()
+                            .window_control_area(WindowControlArea::Drag)
                             .justify_between()
                             .items_center()
                             .gap_4()
@@ -630,14 +636,21 @@ impl Render for InvoicesLedgerView {
                             ),
                     ),
             )
-            .child(
-                v_flex()
-                    .w_full()
-                    .rounded_lg()
-                    .border_1()
-                    .border_color(cx.theme().border)
-                    .bg(cx.theme().popover)
-                    .overflow_hidden()
+            .child({
+                let table_wrap = v_flex().w_full().overflow_hidden().border_1();
+                let table_wrap = if is_glass {
+                    table_wrap
+                        .rounded_xl()
+                        .border_color(glass_border_color(is_dark))
+                        .bg(glass_surface_gradient(is_dark))
+                        .shadow(glass_card_shadows(is_dark))
+                } else {
+                    table_wrap
+                        .rounded_lg()
+                        .border_color(cx.theme().border)
+                        .bg(cx.theme().popover)
+                };
+                table_wrap
                     .child(
                         h_flex()
                             .px_4()
@@ -936,8 +949,8 @@ impl Render for InvoicesLedgerView {
                                     )
                             }))
                             .into_any_element()
-                    }),
-            ),
+                    })
+            }),
             )
     }
 }

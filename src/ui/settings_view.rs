@@ -3,7 +3,8 @@ use crate::models::{BankAccount, Currency, InvoiceTemplate, Profile};
 use crate::state::{ActiveView, AppShared};
 use crate::templates;
 use crate::ui::components::{
-    SelectOption, card, create_language_combobox, field_label, pill_badge,
+    SelectOption, card, create_language_combobox, field_label, glass_border_color,
+    is_glass_enabled, pill_badge, style_dialog,
 };
 use crate::ui::sidebar::AppEvent;
 use gpui_kit::assets::IconName as LucideIcon;
@@ -245,7 +246,7 @@ impl SettingsView {
             let view_s = view_handle.clone();
             let shared_s = shared.clone();
 
-            dialog
+            style_dialog(dialog, cx)
                 .title(if is_edit {
                     "Edit Business Profile"
                 } else {
@@ -439,7 +440,7 @@ impl SettingsView {
                 label
             );
 
-            dialog
+            style_dialog(dialog, cx)
                 .title("Delete Business Profile")
                 .w(px(460.))
                 .child(
@@ -635,7 +636,7 @@ impl SettingsView {
             let view_save = view_handle.clone();
             let shared_save = shared.clone();
 
-            dialog
+            style_dialog(dialog, cx)
                 .title(if is_edit {
                     "Edit Bank Account"
                 } else {
@@ -826,7 +827,7 @@ impl SettingsView {
                 bank_label
             );
 
-            dialog
+            style_dialog(dialog, cx)
                 .title("Delete Bank Account")
                 .w(px(460.))
                 .child(
@@ -1027,6 +1028,8 @@ impl SettingsView {
 impl Render for SettingsView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let is_connected = self.shared.google_access_token().is_some();
+        let is_glass = is_glass_enabled(cx);
+        let is_dark = cx.theme().is_dark();
         let active_tmpl_name = templates::resolve_template_name(
             None,
             None,
@@ -1047,6 +1050,7 @@ impl Render for SettingsView {
                     .overflow_y_scrollbar()
                     .child(
                         v_flex()
+                            .window_control_area(WindowControlArea::Drag)
                             .gap_1()
                             .child(
                                 h_flex()
@@ -1137,11 +1141,21 @@ impl Render for SettingsView {
                                     .rounded_lg()
                                     .border_1()
                                     .border_color(if p.is_default {
-                                        Hsla::from(emerald).opacity(0.45)
+                                        Hsla::from(emerald).opacity(0.50)
+                                    } else if is_glass {
+                                        glass_border_color(is_dark)
                                     } else {
                                         cx.theme().border
                                     })
-                                    .bg(cx.theme().background.opacity(0.6))
+                                    .bg(if is_glass {
+                                        if is_dark {
+                                            gpui::hsla(222. / 360., 0.42, 0.14, 0.48)
+                                        } else {
+                                            gpui::hsla(0.0, 0.0, 1.0, 0.56)
+                                        }
+                                    } else {
+                                        cx.theme().background.opacity(0.6)
+                                    })
                                     .justify_between()
                                     .gap_2()
                                     .child(
@@ -1398,8 +1412,20 @@ impl Render for SettingsView {
                                     .p_4()
                                     .rounded_lg()
                                     .border_1()
-                                    .border_color(cx.theme().border)
-                                    .bg(cx.theme().background.opacity(0.6))
+                                    .border_color(if is_glass {
+                                        glass_border_color(is_dark)
+                                    } else {
+                                        cx.theme().border
+                                    })
+                                    .bg(if is_glass {
+                                        if is_dark {
+                                            gpui::hsla(222. / 360., 0.42, 0.14, 0.48)
+                                        } else {
+                                            gpui::hsla(0.0, 0.0, 1.0, 0.56)
+                                        }
+                                    } else {
+                                        cx.theme().background.opacity(0.6)
+                                    })
                                     .gap_1p5()
                                     .child(
                                         h_flex()

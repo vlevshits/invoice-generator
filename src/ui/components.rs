@@ -1,7 +1,9 @@
 use crate::models::InvoiceStatus;
+use gpui::{BoxShadow, linear_color_stop, linear_gradient};
 use gpui_kit::component::{
-    ActiveTheme as _, IndexPath, StyledExt as _, Theme, ThemeMode,
+    ActiveTheme as _, IndexPath, StyledExt as _, Theme, ThemeMode, ThemeToken,
     combobox::ComboboxState,
+    dialog::Dialog,
     h_flex,
     searchable_list::{SearchableListDelegate, SearchableListItem},
     select::SelectItem,
@@ -9,6 +11,19 @@ use gpui_kit::component::{
 };
 use gpui_kit::*;
 use std::collections::BTreeSet;
+
+#[derive(Clone, Copy, Debug)]
+pub struct GlassSettings {
+    pub enabled: bool,
+}
+
+impl Global for GlassSettings {}
+
+pub fn is_glass_enabled(cx: &App) -> bool {
+    cx.try_global::<GlassSettings>()
+        .map(|g| g.enabled)
+        .unwrap_or(true)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SelectOption {
@@ -37,14 +52,35 @@ impl SelectItem for SelectOption {
     }
 }
 
-pub fn apply_app_theme(is_dark: bool, window: Option<&mut Window>, cx: &mut App) {
+pub fn apply_app_theme(is_dark: bool, is_glass: bool, window: Option<&mut Window>, cx: &mut App) {
+    cx.set_global(GlassSettings { enabled: is_glass });
+
+    if let Some(win) = window {
+        #[cfg(target_os = "macos")]
+        let appearance = if is_glass {
+            WindowBackgroundAppearance::Blurred
+        } else {
+            WindowBackgroundAppearance::Opaque
+        };
+        #[cfg(target_os = "windows")]
+        let appearance = if is_glass {
+            WindowBackgroundAppearance::MicaBackdrop
+        } else {
+            WindowBackgroundAppearance::Opaque
+        };
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        let appearance = WindowBackgroundAppearance::Opaque;
+
+        win.set_background_appearance(appearance);
+    }
+
     Theme::change(
         if is_dark {
             ThemeMode::Dark
         } else {
             ThemeMode::Light
         },
-        window,
+        None,
         cx,
     );
 
@@ -80,16 +116,54 @@ pub fn apply_app_theme(is_dark: bool, window: Option<&mut Window>, cx: &mut App)
 
         if is_dark {
             let fg = gpui::hsla(210. / 360., 0.40, 0.98, 1.0);
-            let card_bg = gpui::hsla(222. / 360., 0.47, 0.11, 1.0);
-            let slate_border = gpui::hsla(217.2 / 360., 0.326, 0.175, 1.0);
-            let slate_hover = gpui::hsla(217.2 / 360., 0.326, 0.23, 1.0);
-            let slate_active = gpui::hsla(217.2 / 360., 0.326, 0.27, 1.0);
+            let card_bg = if is_glass {
+                gpui::hsla(222. / 360., 0.44, 0.11, 0.96)
+            } else {
+                gpui::hsla(222. / 360., 0.47, 0.11, 1.0)
+            };
+            let slate_border = if is_glass {
+                gpui::hsla(210. / 360., 0.40, 0.98, 0.12)
+            } else {
+                gpui::hsla(217.2 / 360., 0.326, 0.175, 1.0)
+            };
+            let slate_muted = if is_glass {
+                gpui::hsla(217. / 360., 0.35, 0.20, 0.55)
+            } else {
+                gpui::hsla(217.2 / 360., 0.326, 0.175, 1.0)
+            };
+            let slate_hover = if is_glass {
+                gpui::hsla(215. / 360., 0.35, 0.90, 0.15)
+            } else {
+                gpui::hsla(217.2 / 360., 0.326, 0.23, 1.0)
+            };
+            let slate_active = if is_glass {
+                gpui::hsla(215. / 360., 0.35, 0.90, 0.21)
+            } else {
+                gpui::hsla(217.2 / 360., 0.326, 0.27, 1.0)
+            };
             let muted_fg = gpui::hsla(215. / 360., 0.202, 0.651, 1.0);
 
-            c.background = gpui::hsla(222. / 360., 0.47, 0.07, 1.0);
+            c.background = if is_glass {
+                gpui::hsla(222. / 360., 0.45, 0.06, 0.52)
+            } else {
+                gpui::hsla(222. / 360., 0.47, 0.07, 1.0)
+            };
+            c.overlay = if is_glass {
+                gpui::hsla(222. / 360., 0.55, 0.03, 0.62)
+            } else {
+                gpui::hsla(0.0, 0.0, 0.0, 0.55)
+            };
             c.foreground = fg;
-            c.sidebar = gpui::hsla(222. / 360., 0.47, 0.10, 1.0);
-            c.title_bar = gpui::hsla(222. / 360., 0.47, 0.09, 1.0);
+            c.sidebar = if is_glass {
+                gpui::hsla(222. / 360., 0.42, 0.11, 0.50)
+            } else {
+                gpui::hsla(222. / 360., 0.47, 0.10, 1.0)
+            };
+            c.title_bar = if is_glass {
+                gpui::hsla(222. / 360., 0.46, 0.07, 0.60)
+            } else {
+                gpui::hsla(222. / 360., 0.47, 0.09, 1.0)
+            };
 
             c.popover = card_bg;
             c.group_box = card_bg;
@@ -107,16 +181,24 @@ pub fn apply_app_theme(is_dark: bool, window: Option<&mut Window>, cx: &mut App)
             c.border = slate_border;
             c.sidebar_border = slate_border;
             c.table_row_border = slate_border;
-            c.input = gpui::hsla(217.2 / 360., 0.326, 0.22, 1.0);
+            c.input = if is_glass {
+                gpui::hsla(215. / 360., 0.35, 0.78, 0.16)
+            } else {
+                gpui::hsla(217.2 / 360., 0.326, 0.22, 1.0)
+            };
 
-            c.secondary = slate_border;
-            c.button_secondary = slate_border;
-            c.muted = slate_border;
-            c.accent = slate_border;
-            c.sidebar_accent = slate_border;
-            c.table_head = slate_border;
+            c.secondary = slate_muted;
+            c.button_secondary = slate_muted;
+            c.muted = slate_muted;
+            c.accent = slate_muted;
+            c.sidebar_accent = slate_muted;
+            c.table_head = slate_muted;
 
-            c.button = gpui::hsla(222. / 360., 0.47, 0.14, 1.0);
+            c.button = if is_glass {
+                gpui::hsla(215. / 360., 0.35, 0.90, 0.08)
+            } else {
+                gpui::hsla(222. / 360., 0.47, 0.14, 1.0)
+            };
             c.button_hover = slate_hover;
             c.secondary_hover = slate_hover;
             c.button_secondary_hover = slate_hover;
@@ -131,30 +213,71 @@ pub fn apply_app_theme(is_dark: bool, window: Option<&mut Window>, cx: &mut App)
             c.table_head_foreground = muted_fg;
 
             c.selection = gpui::hsla(160. / 360., 0.84, 0.39, 0.28);
-            c.list_active = gpui::hsla(160. / 360., 0.84, 0.39, 0.14);
-            c.table_active = gpui::hsla(160. / 360., 0.84, 0.39, 0.14);
-            c.scrollbar_thumb = gpui::hsla(215. / 360., 0.25, 0.30, 0.7);
-            c.scrollbar_thumb_hover = gpui::hsla(160. / 360., 0.60, 0.39, 0.8);
+            c.list_active = gpui::hsla(160. / 360., 0.84, 0.39, 0.16);
+            c.table_active = gpui::hsla(160. / 360., 0.84, 0.39, 0.16);
+            c.scrollbar_thumb = gpui::hsla(215. / 360., 0.25, 0.35, 0.72);
+            c.scrollbar_thumb_hover = gpui::hsla(160. / 360., 0.65, 0.42, 0.85);
         } else {
             let fg = gpui::hsla(222.2 / 360., 0.84, 0.049, 1.0);
             let sub_fg = gpui::hsla(222.2 / 360., 0.474, 0.112, 1.0);
-            let white = gpui::hsla(0.0, 0.0, 1.0, 1.0);
-            let slate_border = gpui::hsla(214.3 / 360., 0.318, 0.914, 1.0);
-            let slate_soft = gpui::hsla(210. / 360., 0.40, 0.94, 1.0);
-            let slate_hover = gpui::hsla(210. / 360., 0.35, 0.90, 1.0);
-            let slate_active = gpui::hsla(210. / 360., 0.35, 0.86, 1.0);
+            let white = if is_glass {
+                gpui::hsla(0.0, 0.0, 1.0, 0.96)
+            } else {
+                gpui::hsla(0.0, 0.0, 1.0, 1.0)
+            };
+            let slate_border = if is_glass {
+                gpui::hsla(220. / 360., 0.25, 0.20, 0.11)
+            } else {
+                gpui::hsla(214.3 / 360., 0.318, 0.914, 1.0)
+            };
+            let slate_soft = if is_glass {
+                gpui::hsla(210. / 360., 0.35, 0.92, 0.62)
+            } else {
+                gpui::hsla(210. / 360., 0.40, 0.94, 1.0)
+            };
+            let slate_hover = if is_glass {
+                gpui::hsla(0.0, 0.0, 1.0, 0.90)
+            } else {
+                gpui::hsla(210. / 360., 0.35, 0.90, 1.0)
+            };
+            let slate_active = if is_glass {
+                gpui::hsla(0.0, 0.0, 1.0, 0.80)
+            } else {
+                gpui::hsla(210. / 360., 0.35, 0.86, 1.0)
+            };
             let muted_fg = gpui::hsla(215.4 / 360., 0.163, 0.469, 1.0);
 
-            c.background = gpui::hsla(210. / 360., 0.40, 0.98, 1.0);
+            c.background = if is_glass {
+                gpui::hsla(210. / 360., 0.45, 0.96, 0.56)
+            } else {
+                gpui::hsla(210. / 360., 0.40, 0.98, 1.0)
+            };
+            c.overlay = if is_glass {
+                gpui::hsla(222. / 360., 0.35, 0.12, 0.32)
+            } else {
+                gpui::hsla(0.0, 0.0, 0.0, 0.40)
+            };
             c.foreground = fg;
 
-            c.sidebar = white;
+            c.sidebar = if is_glass {
+                gpui::hsla(0.0, 0.0, 1.0, 0.46)
+            } else {
+                white
+            };
             c.popover = white;
             c.group_box = white;
             c.list = white;
             c.table = white;
-            c.button = white;
-            c.title_bar = white;
+            c.button = if is_glass {
+                gpui::hsla(0.0, 0.0, 1.0, 0.72)
+            } else {
+                white
+            };
+            c.title_bar = if is_glass {
+                gpui::hsla(210. / 360., 0.40, 0.98, 0.55)
+            } else {
+                white
+            };
 
             c.popover_foreground = fg;
             c.group_box_foreground = fg;
@@ -166,7 +289,11 @@ pub fn apply_app_theme(is_dark: bool, window: Option<&mut Window>, cx: &mut App)
 
             c.border = slate_border;
             c.sidebar_border = slate_border;
-            c.input = slate_border;
+            c.input = if is_glass {
+                gpui::hsla(215. / 360., 0.25, 0.35, 0.16)
+            } else {
+                slate_border
+            };
             c.table_row_border = slate_border;
 
             c.secondary = slate_soft;
@@ -190,14 +317,163 @@ pub fn apply_app_theme(is_dark: bool, window: Option<&mut Window>, cx: &mut App)
             c.table_head_foreground = muted_fg;
 
             c.selection = gpui::hsla(160. / 360., 0.84, 0.39, 0.22);
-            c.list_active = gpui::hsla(160. / 360., 0.84, 0.39, 0.12);
-            c.table_active = gpui::hsla(160. / 360., 0.84, 0.39, 0.12);
+            c.list_active = gpui::hsla(160. / 360., 0.84, 0.39, 0.14);
+            c.table_active = gpui::hsla(160. / 360., 0.84, 0.39, 0.14);
+        }
+    });
+
+    Theme::update(cx, |theme| {
+        if is_glass {
+            let emerald = theme.colors.primary;
+            let emerald_hover = theme.colors.primary_hover;
+            let emerald_active = theme.colors.primary_active;
+
+            theme.tokens.primary = ThemeToken::new(
+                emerald,
+                linear_gradient(
+                    180.,
+                    linear_color_stop(gpui::hsla(158. / 360., 0.86, 0.44, 0.96), 0.0),
+                    linear_color_stop(gpui::hsla(162. / 360., 0.84, 0.35, 0.96), 1.0),
+                ),
+            );
+            theme.tokens.button_primary = theme.tokens.primary;
+            theme.tokens.button_primary_hover = ThemeToken::new(
+                emerald_hover,
+                linear_gradient(
+                    180.,
+                    linear_color_stop(gpui::hsla(158. / 360., 0.86, 0.47, 0.98), 0.0),
+                    linear_color_stop(gpui::hsla(162. / 360., 0.84, 0.38, 0.98), 1.0),
+                ),
+            );
+            theme.tokens.button_primary_active = ThemeToken::new(
+                emerald_active,
+                linear_gradient(
+                    180.,
+                    linear_color_stop(gpui::hsla(158. / 360., 0.86, 0.36, 0.98), 0.0),
+                    linear_color_stop(gpui::hsla(162. / 360., 0.84, 0.28, 0.98), 1.0),
+                ),
+            );
+        } else {
+            theme.tokens.primary = theme.colors.primary.into();
+            theme.tokens.button_primary = theme.colors.button_primary.into();
+            theme.tokens.button_primary_hover = theme.colors.button_primary_hover.into();
+            theme.tokens.button_primary_active = theme.colors.button_primary_active.into();
         }
     });
 }
 
+pub fn glass_surface_gradient(is_dark: bool) -> Background {
+    if is_dark {
+        linear_gradient(
+            180.,
+            linear_color_stop(gpui::hsla(222. / 360., 0.40, 0.16, 0.48), 0.0),
+            linear_color_stop(gpui::hsla(222. / 360., 0.46, 0.10, 0.40), 1.0),
+        )
+    } else {
+        linear_gradient(
+            180.,
+            linear_color_stop(gpui::hsla(0.0, 0.0, 1.0, 0.66), 0.0),
+            linear_color_stop(gpui::hsla(210. / 360., 0.40, 0.98, 0.50), 1.0),
+        )
+    }
+}
+
+pub fn glass_border_color(is_dark: bool) -> Hsla {
+    if is_dark {
+        gpui::hsla(210. / 360., 0.40, 0.98, 0.14)
+    } else {
+        gpui::hsla(0.0, 0.0, 1.0, 0.85)
+    }
+}
+
+pub fn glass_card_shadows(is_dark: bool) -> Vec<BoxShadow> {
+    if is_dark {
+        vec![
+            BoxShadow {
+                color: gpui::hsla(0.0, 0.0, 1.0, 0.18),
+                offset: point(px(0.), px(1.)),
+                blur_radius: px(1.),
+                spread_radius: px(0.),
+                inset: true,
+            },
+            BoxShadow {
+                color: gpui::hsla(0.0, 0.0, 0.0, 0.34),
+                offset: point(px(0.), px(8.)),
+                blur_radius: px(24.),
+                spread_radius: px(0.),
+                inset: false,
+            },
+        ]
+    } else {
+        vec![
+            BoxShadow {
+                color: gpui::hsla(0.0, 0.0, 1.0, 0.92),
+                offset: point(px(0.), px(1.)),
+                blur_radius: px(1.),
+                spread_radius: px(0.),
+                inset: true,
+            },
+            BoxShadow {
+                color: gpui::hsla(220. / 360., 0.45, 0.15, 0.09),
+                offset: point(px(0.), px(8.)),
+                blur_radius: px(24.),
+                spread_radius: px(0.),
+                inset: false,
+            },
+        ]
+    }
+}
+
+pub fn glass_pill_shadows(accent: Hsla) -> Vec<BoxShadow> {
+    vec![
+        BoxShadow {
+            color: gpui::hsla(0.0, 0.0, 1.0, 0.24),
+            offset: point(px(0.), px(1.)),
+            blur_radius: px(1.),
+            spread_radius: px(0.),
+            inset: true,
+        },
+        BoxShadow {
+            color: accent.opacity(0.28),
+            offset: point(px(0.), px(4.)),
+            blur_radius: px(14.),
+            spread_radius: px(0.),
+            inset: false,
+        },
+    ]
+}
+
+pub fn modal_surface_bg(cx: &App) -> Hsla {
+    if is_glass_enabled(cx) {
+        if cx.theme().is_dark() {
+            gpui::hsla(222. / 360., 0.46, 0.09, 0.97)
+        } else {
+            gpui::hsla(210. / 360., 0.40, 0.99, 0.97)
+        }
+    } else {
+        cx.theme().background
+    }
+}
+
+pub fn style_dialog(dialog: Dialog, cx: &App) -> Dialog {
+    let styled = dialog.bg(modal_surface_bg(cx));
+    if is_glass_enabled(cx) {
+        styled
+            .rounded_2xl()
+            .border_color(glass_border_color(cx.theme().is_dark()))
+    } else {
+        styled
+    }
+}
+
 pub fn preview_canvas_bg(cx: &App) -> Hsla {
-    if cx.theme().is_dark() {
+    if is_glass_enabled(cx) {
+        if cx.theme().is_dark() {
+            gpui::hsla(222. / 360., 0.48, 0.05, 0.56)
+        } else {
+            gpui::hsla(214. / 360., 0.32, 0.86, 0.52)
+        }
+    } else if cx.theme().is_dark() {
         gpui::rgb(0x0b1220).into()
     } else {
         gpui::rgb(0xe2e8f0).into()
@@ -205,14 +481,27 @@ pub fn preview_canvas_bg(cx: &App) -> Hsla {
 }
 
 pub fn card(cx: &App) -> Div {
-    v_flex()
-        .min_w_0()
-        .rounded_lg()
-        .border_1()
-        .border_color(cx.theme().border)
-        .bg(cx.theme().popover)
-        .p_4()
-        .gap_3()
+    if is_glass_enabled(cx) {
+        let is_dark = cx.theme().is_dark();
+        v_flex()
+            .min_w_0()
+            .rounded_xl()
+            .border_1()
+            .border_color(glass_border_color(is_dark))
+            .bg(glass_surface_gradient(is_dark))
+            .shadow(glass_card_shadows(is_dark))
+            .p_4()
+            .gap_3()
+    } else {
+        v_flex()
+            .min_w_0()
+            .rounded_lg()
+            .border_1()
+            .border_color(cx.theme().border)
+            .bg(cx.theme().popover)
+            .p_4()
+            .gap_3()
+    }
 }
 
 pub fn field_label(text: impl Into<SharedString>, cx: &App) -> Div {

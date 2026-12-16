@@ -14,6 +14,7 @@ pub struct InvoiceApp {
     shared: AppShared,
     current_view: ActiveView,
     is_dark: bool,
+    is_glass: bool,
     ledger_view: Entity<InvoicesLedgerView>,
     builder_view: Entity<InvoiceBuilderView>,
     counterparties_view: Entity<CounterpartiesView>,
@@ -27,7 +28,8 @@ impl EventEmitter<AppEvent> for InvoiceApp {}
 impl InvoiceApp {
     pub fn new(shared: AppShared, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let is_dark = shared.is_dark_theme();
-        apply_app_theme(is_dark, Some(window), cx);
+        let is_glass = shared.is_glass_enabled();
+        apply_app_theme(is_dark, is_glass, Some(window), cx);
 
         let ledger_view = cx.new(|cx| InvoicesLedgerView::new(shared.clone(), window, cx));
         let builder_view = cx.new(|cx| InvoiceBuilderView::new(shared.clone(), window, cx));
@@ -53,6 +55,7 @@ impl InvoiceApp {
             shared,
             current_view: ActiveView::Ledger,
             is_dark,
+            is_glass,
             ledger_view,
             builder_view,
             counterparties_view,
@@ -97,7 +100,13 @@ impl InvoiceApp {
             AppEvent::ToggleTheme => {
                 self.is_dark = !self.is_dark;
                 self.shared.set_dark_theme(self.is_dark);
-                apply_app_theme(self.is_dark, Some(window), cx);
+                apply_app_theme(self.is_dark, self.is_glass, Some(window), cx);
+                cx.notify();
+            }
+            AppEvent::ToggleGlass => {
+                self.is_glass = !self.is_glass;
+                self.shared.set_glass_enabled(self.is_glass);
+                apply_app_theme(self.is_dark, self.is_glass, Some(window), cx);
                 cx.notify();
             }
         }
@@ -116,10 +125,9 @@ impl Render for InvoiceApp {
 
         h_flex()
             .size_full()
-            .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .when(self.current_view != ActiveView::Builder, |this| {
-                this.child(render_sidebar(self.current_view, self.is_dark, cx))
+                this.child(render_sidebar(self.current_view, self.is_dark, self.is_glass, cx))
             })
             .child(div().flex_1().min_w_0().h_full().overflow_hidden().child(active_content))
     }

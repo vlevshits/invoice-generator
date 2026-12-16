@@ -137,6 +137,21 @@ impl AppShared {
             .set_setting("theme", if dark { "dark" } else { "light" });
     }
 
+    pub fn is_glass_enabled(&self) -> bool {
+        self.db
+            .get_setting("glass_mode")
+            .ok()
+            .flatten()
+            .map(|v| v != "false")
+            .unwrap_or(true)
+    }
+
+    pub fn set_glass_enabled(&self, enabled: bool) {
+        let _ = self
+            .db
+            .set_setting("glass_mode", if enabled { "true" } else { "false" });
+    }
+
     pub fn trigger_auto_sync(&self) {
         let Some(token) = self.google_access_token() else {
             return;

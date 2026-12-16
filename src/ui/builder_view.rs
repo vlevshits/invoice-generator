@@ -7,8 +7,8 @@ use crate::state::{ActiveView, AppShared, prompt_and_export_pdf, sanitize_filena
 use crate::templates;
 use crate::typst;
 use crate::ui::components::{
-    SelectOption, card, create_language_combobox, field_label, parse_hex_color, pill_badge,
-    preview_canvas_bg, section_heading, status_badge,
+    SelectOption, card, create_language_combobox, field_label, is_glass_enabled,
+    parse_hex_color, pill_badge, preview_canvas_bg, section_heading, status_badge, style_dialog,
 };
 use crate::ui::sidebar::AppEvent;
 use gpui_kit::assets::IconName as LucideIcon;
@@ -1143,7 +1143,7 @@ impl InvoiceBuilderView {
             let inv_num = inv_num.clone();
             let total_display = total_display.clone();
 
-            dialog
+            style_dialog(dialog, cx)
                 .title("Record Payment Date")
                 .w(px(440.))
                 .child(
@@ -1297,7 +1297,7 @@ impl InvoiceBuilderView {
             let view_s = view_handle.clone();
             let shared_s = shared.clone();
 
-            dialog
+            style_dialog(dialog, cx)
                 .title("Create Counterparty")
                 .w(px(540.))
                 .child(
@@ -1493,17 +1493,25 @@ impl Render for InvoiceBuilderView {
             .size_full()
             .overflow_hidden()
             // Top Navbar
-            .child(
-                h_flex()
-                    .h(px(56.))
-                    .px_6()
+            .child({
+                let mut bar = h_flex()
+                    .h(px(48.))
                     .gap_3()
                     .border_b_1()
-                    .border_color(cx.theme().border)
-                    .bg(cx.theme().popover)
+                    .border_color(cx.theme().border.opacity(0.6))
                     .items_center()
                     .justify_between()
                     .flex_shrink_0()
+                    .window_control_area(WindowControlArea::Drag);
+                #[cfg(target_os = "macos")]
+                {
+                    bar = bar.pl(px(88.)).pr_6();
+                }
+                #[cfg(not(target_os = "macos"))]
+                {
+                    bar = bar.px_6();
+                }
+                bar
                     .child(
                         h_flex()
                             .min_w_0()
@@ -1620,8 +1628,8 @@ impl Render for InvoiceBuilderView {
                                         this.handle_export_pdf(window, cx);
                                     })),
                             ),
-                    ),
-            )
+                    )
+            })
             // Split-Screen Body
             .child(
                 h_flex()
@@ -2143,7 +2151,11 @@ impl Render for InvoiceBuilderView {
                             .h_full()
                             .p_5()
                             .gap_3()
-                            .bg(cx.theme().background)
+                            .bg(if is_glass_enabled(cx) {
+                                Hsla::transparent_black()
+                            } else {
+                                cx.theme().background
+                            })
                             .child(
                                 h_flex()
                                     .justify_between()
